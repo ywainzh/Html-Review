@@ -2,6 +2,18 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Icon } from '../../../components/ui/Icon';
+import {
+  createChallenge,
+  DIFFICULTIES,
+  getPreset,
+  isAligned,
+  PUZZLE_SHAPES,
+  START_X,
+  TRAINING_PRESETS,
+  TRAVEL,
+} from '../lib/trainingPresets';
+import type { Difficulty } from '../lib/trainingPresets';
+import { PatternScene } from './PatternScene';
 import styles from './VerificationPractice.module.css';
 
 type Result = 'idle' | 'pass' | 'fail';
@@ -12,25 +24,15 @@ interface VerificationPracticeProps {
   returnLabel: string;
 }
 
-const START_X = 8;
-const TRAVEL = 248;
-const TOLERANCE = 6;
-const PUZZLE_PATH =
-  'M2 10H16C16 -2 34 -2 34 10H48V24C62 24 62 42 48 42V56H34C34 42 16 42 16 56H2V42C16 42 16 24 2 24Z';
-
-function createChallenge(previousX?: number) {
-  let x = 140 + Math.floor(Math.random() * 103);
-  if (previousX !== undefined && Math.abs(x - previousX) < 24) {
-    x = x < 191 ? x + 48 : x - 48;
-  }
-  return { x, y: 42 + Math.floor(Math.random() * 57) };
-}
-
 export function VerificationPractice({
   onExit,
   returnLabel,
 }: VerificationPracticeProps) {
-  const [challenge, setChallenge] = useState(() => createChallenge());
+  const [difficulty, setDifficulty] = useState<Difficulty>('hard');
+  const [presetSelection, setPresetSelection] = useState('mixed');
+  const [challenge, setChallenge] = useState(() =>
+    createChallenge('mixed', 'hard'),
+  );
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<Result>('idle');
   const [isDragging, setIsDragging] = useState(false);
@@ -44,9 +46,13 @@ export function VerificationPractice({
   } | null>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
   const clipId = useId();
+  const sceneId = useId();
+  const preset = getPreset(challenge.presetId);
+  const settings = DIFFICULTIES[difficulty];
+  const puzzlePath = PUZZLE_SHAPES[challenge.shapeIndex]!;
   const pieceX = START_X + (progress / 100) * TRAVEL;
   const handleWidth = practiceStyle === 'huawei' ? 44 : 48;
-  const landscapeUrl = `${import.meta.env.BASE_URL}verification-landscape.svg`;
+  const visibleProgress = Number(progress.toFixed(2));
 
   useEffect(() => {
     sliderRef.current?.focus({ preventScroll: true });
@@ -60,7 +66,7 @@ export function VerificationPractice({
 
   function verify() {
     const x = START_X + (progressRef.current / 100) * TRAVEL;
-    const passed = Math.abs(x - challenge.x) <= TOLERANCE;
+    const passed = isAligned(x, challenge.x, difficulty);
     setResult(passed ? 'pass' : 'fail');
     if (passed) moveTo(((challenge.x - START_X) / TRAVEL) * 100);
     else if (practiceStyle === 'huawei') moveTo(0);
@@ -75,7 +81,19 @@ export function VerificationPractice({
   }
 
   function refresh() {
-    setChallenge(createChallenge(challenge.x));
+    setChallenge(createChallenge(presetSelection, difficulty, challenge));
+    reset();
+  }
+
+  function changeDifficulty(nextDifficulty: Difficulty) {
+    setDifficulty(nextDifficulty);
+    setChallenge(createChallenge(presetSelection, nextDifficulty, challenge));
+    reset();
+  }
+
+  function changePreset(nextPreset: string) {
+    setPresetSelection(nextPreset);
+    setChallenge(createChallenge(nextPreset, difficulty, challenge));
     reset();
   }
 
@@ -143,7 +161,7 @@ export function VerificationPractice({
       dragRef.current
     )
       return;
-    const step = event.shiftKey ? 5 : 1;
+    const step = event.shiftKey ? 5 : settings.step;
     switch (event.key) {
       case 'ArrowLeft':
       case 'ArrowDown':
@@ -178,7 +196,7 @@ export function VerificationPractice({
           className={styles.iconButton}
           aria-label="向左微调"
           disabled={result === 'pass'}
-          onClick={() => nudge(-1)}
+          onClick={() => nudge(-settings.step)}
         >
           <Icon name="arrow-left" />
         </button>
@@ -187,7 +205,7 @@ export function VerificationPractice({
           className={styles.iconButton}
           aria-label="向右微调"
           disabled={result === 'pass'}
-          onClick={() => nudge(1)}
+          onClick={() => nudge(settings.step)}
         >
           <Icon name="arrow-right" />
         </button>
@@ -240,6 +258,43 @@ export function VerificationPractice({
             基础样式
           </button>
         </div>
+        <section className={styles.trainingSettings} aria-label="培训设置">
+          <div className={styles.difficulty} role="group" aria-label="验证难度">
+            {(Object.keys(DIFFICULTIES) as Difficulty[]).map((level) => (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={difficulty === level}
+                onClick={() => changeDifficulty(level)}
+              >
+                {DIFFICULTIES[level].label}
+              </button>
+            ))}
+          </div>
+          <label className={styles.presetLabel}>
+            <span>图案预设</span>
+            <select
+              value={presetSelection}
+              onChange={(event) => changePreset(event.target.value)}
+            >
+              <option value="mixed">随机混合 · 12 组图案</option>
+              {(['浅色与白色', '自然纹理', '密集纹理'] as const).map(
+                (group) => (
+                  <optgroup key={group} label={group}>
+                    {TRAINING_PRESETS.filter(
+                      (item) => item.group === group,
+                    ).map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ),
+              )}
+            </select>
+          </label>
+          <p className={styles.difficultyHint}>{settings.description}</p>
+        </section>
         <div className={styles.content}>
           {practiceStyle === 'huawei' && (
             <p className={styles.simulationLabel}>
@@ -269,37 +324,63 @@ export function VerificationPractice({
               <div className={styles.sceneContainer}>
                 <svg
                   className={styles.scene}
+                  data-preset={preset.id}
+                  data-difficulty={difficulty}
                   viewBox={
                     practiceStyle === 'huawei' ? '0 0 320 160' : '0 0 320 180'
                   }
                   role="img"
-                  aria-label="山湖风景拼图，将左侧拼图移到右侧缺口"
+                  aria-label={`验证背景拼图：${preset.name}，将拼图移到形状匹配的缺口`}
                 >
                   <defs>
+                    <PatternScene
+                      id={sceneId}
+                      presetId={preset.id}
+                      seed={challenge.seed}
+                    />
                     <clipPath id={clipId}>
                       <path
-                        d={PUZZLE_PATH}
+                        d={puzzlePath}
                         transform={`translate(${challenge.x} ${challenge.y})`}
                       />
                     </clipPath>
                   </defs>
-                  <image href={landscapeUrl} width="320" height="180" />
+                  <use href={`#${sceneId}`} />
+                  <g aria-hidden="true">
+                    {challenge.decoys.map((decoy, index) => (
+                      <path
+                        key={index}
+                        data-puzzle-decoy="true"
+                        d={PUZZLE_SHAPES[decoy.shapeIndex]}
+                        transform={`translate(${decoy.x} ${decoy.y})`}
+                        fill={preset.gap}
+                        fillOpacity={settings.gapOpacity}
+                        stroke={preset.edge}
+                        strokeOpacity={settings.edgeOpacity}
+                        strokeWidth={settings.edgeWidth}
+                      />
+                    ))}
+                  </g>
                   <path
-                    className={styles.target}
-                    d={PUZZLE_PATH}
+                    data-puzzle-target="true"
+                    d={puzzlePath}
                     transform={`translate(${challenge.x} ${challenge.y})`}
+                    fill={preset.gap}
+                    fillOpacity={settings.gapOpacity}
+                    stroke={preset.edge}
+                    strokeOpacity={settings.edgeOpacity}
+                    strokeWidth={settings.edgeWidth}
                   />
                   <g transform={`translate(${pieceX - challenge.x} 0)`}>
-                    <image
-                      href={landscapeUrl}
-                      width="320"
-                      height="180"
-                      clipPath={`url(#${clipId})`}
-                    />
+                    <use href={`#${sceneId}`} clipPath={`url(#${clipId})`} />
                     <path
-                      className={styles.pieceOutline}
-                      d={PUZZLE_PATH}
+                      data-puzzle-piece="true"
+                      d={puzzlePath}
                       transform={`translate(${challenge.x} ${challenge.y})`}
+                      fill="none"
+                      stroke={preset.edge}
+                      strokeOpacity={settings.edgeOpacity}
+                      strokeWidth={settings.edgeWidth}
                     />
                   </g>
                 </svg>
@@ -338,8 +419,8 @@ export function VerificationPractice({
                   aria-label="拼图滑块"
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-valuenow={Math.round(progress)}
-                  aria-valuetext={`${Math.round(progress)}%，${result === 'pass' ? '验证通过' : '按方向键调整，按回车验证'}`}
+                  aria-valuenow={visibleProgress}
+                  aria-valuetext={`${visibleProgress}%，${result === 'pass' ? '验证通过' : '按方向键调整，按回车验证'}`}
                   aria-orientation="horizontal"
                   aria-disabled={result === 'pass'}
                   aria-describedby="verification-instruction"
@@ -373,6 +454,10 @@ export function VerificationPractice({
               {practiceStyle === 'basic' && practiceControls}
             </div>
           </section>
+          <p className={styles.presetDescription}>
+            <strong>{preset.name}</strong>
+            {preset.description}
+          </p>
           <p className={styles.note}>
             {practiceStyle === 'huawei'
               ? '拖动拼图对准缺口，松开后显示 PASS / FAIL。'

@@ -1,5 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { TRAINING_PRESETS } from '../../src/features/verification/lib/trainingPresets';
 
 async function openPractice(page: Page) {
   await page.goto('/');
@@ -11,13 +12,14 @@ async function openPractice(page: Page) {
 
 async function getDragCoordinates(page: Page, correct: boolean) {
   const slider = page.getByRole('slider', { name: '拼图滑块' });
-  const scene = page.getByRole('img', { name: /山湖风景拼图/ });
+  await slider.scrollIntoViewIfNeeded();
+  const scene = page.getByRole('img', { name: /验证背景拼图/ });
   const [handleBox, sceneBox, targetBox, pieceBox, trackWidth] =
     await Promise.all([
       slider.boundingBox(),
       scene.boundingBox(),
-      scene.locator(':scope > path').boundingBox(),
-      scene.locator(':scope > g > path').boundingBox(),
+      scene.locator('[data-puzzle-target]').boundingBox(),
+      scene.locator('[data-puzzle-piece]').boundingBox(),
       slider.evaluate((element) => element.parentElement!.clientWidth),
     ]);
   if (!handleBox || !sceneBox || !targetBox || !pieceBox) {
@@ -105,7 +107,7 @@ test('matches the compact Huawei style, refreshes and switches to the basic styl
   await expect(
     page.getByRole('button', { name: '华为云样式', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  const scene = page.getByRole('img', { name: /山湖风景拼图/ });
+  const scene = page.getByRole('img', { name: /验证背景拼图/ });
   const bounds = await scene.boundingBox();
   expect(bounds?.width).toBe(260);
   expect(bounds?.height).toBe(130);
@@ -118,7 +120,7 @@ test('matches the compact Huawei style, refreshes and switches to the basic styl
     fullPage: true,
     animations: 'disabled',
   });
-  const target = scene.locator(':scope > path');
+  const target = scene.locator('[data-puzzle-target]');
   const before = await target.getAttribute('transform');
   await page.getByRole('button', { name: '刷新验证码' }).click();
   await expect(target).not.toHaveAttribute('transform', before!);
@@ -160,13 +162,13 @@ test('supports keyboard and tap adjustments, and cancels interrupted dragging', 
   const trackWidth = await slider.evaluate(
     (element) => element.parentElement!.clientWidth - element.clientWidth,
   );
-  const steps = Math.round((distance / trackWidth) * 100);
+  const steps = Math.round((distance / trackWidth) * 200);
   for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toContainText('PASS');
   await page.getByRole('button', { name: '重试', exact: true }).click();
   await page.getByRole('button', { name: '向右微调' }).click();
-  await expect(slider).toHaveAttribute('aria-valuenow', '1');
+  await expect(slider).toHaveAttribute('aria-valuenow', '0.5');
   await page.getByRole('button', { name: '向左微调' }).click();
   await expect(slider).toHaveAttribute('aria-valuenow', '0');
   await page.getByRole('button', { name: '验证', exact: true }).click();
@@ -266,4 +268,87 @@ test('accepts native touch dragging on a phone viewport', async ({
   } finally {
     await context.close();
   }
+});
+
+test('renders all twelve presets and validates matching texture pieces', async ({
+  page,
+}, testInfo) => {
+  await openPractice(page);
+  await expect(
+    page.getByRole('button', { name: '困难', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  const scene = page.getByRole('img', { name: /验证背景拼图/ });
+  for (const preset of TRAINING_PRESETS) {
+    await page.getByLabel('图案预设').selectOption(preset.id);
+    await expect(scene).toHaveAttribute('data-preset', preset.id);
+    const target = scene.locator('[data-puzzle-target]');
+    const piece = scene.locator('[data-puzzle-piece]');
+    await expect(target).toHaveAttribute('stroke', preset.edge);
+    await expect(piece).toHaveAttribute('stroke', preset.edge);
+    const source = await scene.locator(':scope > use').getAttribute('href');
+    await expect(scene.locator(':scope > g > use')).toHaveAttribute(
+      'href',
+      source!,
+    );
+    await scene.screenshot({
+      path: testInfo.outputPath(`preset-${preset.id}.png`),
+    });
+    await drag(page, true);
+    await expect(page.getByRole('status')).toContainText('PASS');
+  }
+});
+
+test('uses stricter precision and rejects a distractor in expert mode', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPractice(page);
+  await page.getByLabel('图案预设').selectOption('snow');
+  await page.getByRole('button', { name: '极限', exact: true }).click();
+  const scene = page.getByRole('img', { name: /验证背景拼图/ });
+  const target = scene.locator('[data-puzzle-target]');
+  const piece = scene.locator('[data-puzzle-piece]');
+  const decoy = scene.locator('[data-puzzle-decoy]').first();
+  expect(await decoy.getAttribute('d')).not.toBe(
+    await target.getAttribute('d'),
+  );
+  await expect(piece).toHaveAttribute('stroke-opacity', '0.35');
+  const slider = page.getByRole('slider');
+  const handle = await slider.boundingBox();
+  const trackTravel = await slider.evaluate(
+    (element) => element.parentElement!.clientWidth - element.clientWidth,
+  );
+  const transform = await decoy.getAttribute('transform');
+  const decoyX = Number(transform!.match(/translate\((\d+)/)![1]);
+  const from = {
+    x: handle!.x + handle!.width / 2,
+    y: handle!.y + handle!.height / 2,
+  };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + ((decoyX - 8) / 248) * trackTravel, from.y, {
+    steps: 12,
+  });
+  await page.mouse.up();
+  await expect(page.getByRole('status')).toContainText('FAIL');
+  await page.getByRole('button', { name: '重试', exact: true }).click();
+  const { from: start, distance } = await getDragCoordinates(page, true);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + distance + (4 / 248) * trackTravel, start.y, {
+    steps: 12,
+  });
+  await page.mouse.up();
+  await expect(page.getByRole('status')).toContainText('FAIL');
+  await page.getByRole('button', { name: '重试', exact: true }).click();
+  await page.screenshot({
+    path: testInfo.outputPath('expert-white-mobile.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await drag(page, true);
+  await expect(page.getByRole('status')).toContainText('PASS');
+  await page.getByRole('button', { name: '标准', exact: true }).click();
+  await expect(scene.locator('[data-puzzle-decoy]')).toHaveCount(0);
+  await expect(piece).toHaveAttribute('stroke-opacity', '0.9');
 });
