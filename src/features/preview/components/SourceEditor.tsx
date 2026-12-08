@@ -9,6 +9,7 @@ interface SourceEditorProps {
   visible: boolean;
   onChange: (value: string) => void;
   onPreview: () => void;
+  onPractice: () => void;
 }
 
 export function SourceEditor({
@@ -16,6 +17,7 @@ export function SourceEditor({
   visible,
   onChange,
   onPreview,
+  onPractice,
 }: SourceEditorProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -39,10 +41,7 @@ export function SourceEditor({
     return () => cancelAnimationFrame(frame);
   }, [visible]);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!value.trim()) return;
-
+  function saveEditorPosition() {
     const input = inputRef.current;
     if (input) {
       position.current = {
@@ -55,7 +54,19 @@ export function SourceEditor({
     }
 
     hasPreviewed.current = true;
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!value.trim()) return;
+
+    saveEditorPosition();
     onPreview();
+  }
+
+  function handlePractice() {
+    saveEditorPosition();
+    onPractice();
   }
 
   function handleClear() {
@@ -111,6 +122,10 @@ export function SourceEditor({
               预览
             </Button>
           </div>
+          <Button variant="secondary" onClick={handlePractice}>
+            <Icon name="puzzle" />
+            拖动验证练习
+          </Button>
         </form>
       </div>
     </main>

@@ -174,7 +174,16 @@ test('chains native touch swipes from the iframe to the horizontal viewport', as
     await expect
       .poll(() => viewport.evaluate((element) => element.scrollLeft))
       .toBeGreaterThan(100);
-    await swipe(page, session, { x: 200, y: 600 }, { x: 200, y: 250 });
+    const bounds = await viewport.boundingBox();
+    if (!bounds) throw new Error('Preview viewport is not visible');
+    // Keep the gesture inside the iframe, above the preview footer.
+    const x = bounds.x + bounds.width / 2;
+    await swipe(
+      page,
+      session,
+      { x, y: bounds.y + bounds.height - 80 },
+      { x, y: bounds.y + bounds.height / 3 },
+    );
     await expect
       .poll(() => frame.locator('body').evaluate(() => window.scrollY))
       .toBeGreaterThan(100);

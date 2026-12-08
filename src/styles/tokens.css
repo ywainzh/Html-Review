@@ -12,6 +12,10 @@
   --color-focus-ring: rgb(37 99 235 / 10%);
   --color-disabled-background: #e9edf4;
   --color-disabled-text: #727e91;
+  --color-success: #15803d;
+  --color-success-background: #f0fdf4;
+  --color-error: #b91c1c;
+  --color-error-background: #fef2f2;
   --font-ui:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei', sans-serif;

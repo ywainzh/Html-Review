@@ -10,6 +10,7 @@ interface PreviewSnapshot {
 interface PreviewHistoryState {
   htmlPreview: string;
   snapshotId: number | null;
+  practice?: boolean;
 }
 
 function isPreviewState(value: unknown): value is PreviewHistoryState {
@@ -30,6 +31,7 @@ export function useHtmlPreview() {
   );
   const [snapshot, setSnapshot] = useState<PreviewSnapshot | null>(null);
   const [isPreview, setIsPreview] = useState(false);
+  const [isPractice, setIsPractice] = useState(false);
   const latestSnapshot = useRef<PreviewSnapshot | null>(null);
   const revision = useRef(0);
 
@@ -51,8 +53,13 @@ export function useHtmlPreview() {
         state.snapshotId === latestSnapshot.current?.id;
 
       setIsPreview(canRestore);
+      const canRestorePractice =
+        isPreviewState(state) &&
+        state.htmlPreview === sessionId &&
+        state.practice === true;
+      setIsPractice(canRestorePractice);
 
-      if (!canRestore) {
+      if (!canRestore && !canRestorePractice) {
         window.history.replaceState(editorState, '');
       }
     }
@@ -95,5 +102,31 @@ export function useHtmlPreview() {
     }
   }, [sessionId]);
 
-  return { draft, setDraft, snapshot, isPreview, openPreview, closePreview };
+  const openPractice = useCallback(() => {
+    if (isPractice) return;
+
+    const historyState: PreviewHistoryState = {
+      htmlPreview: sessionId,
+      snapshotId: isPreview ? (latestSnapshot.current?.id ?? null) : null,
+      practice: true,
+    };
+    window.history.pushState(historyState, '');
+    setIsPractice(true);
+  }, [isPractice, isPreview, sessionId]);
+
+  const closePractice = useCallback(() => {
+    window.history.back();
+  }, []);
+
+  return {
+    draft,
+    setDraft,
+    snapshot,
+    isPreview,
+    isPractice,
+    openPreview,
+    closePreview,
+    openPractice,
+    closePractice,
+  };
 }

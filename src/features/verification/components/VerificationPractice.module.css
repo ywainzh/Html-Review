@@ -1,0 +1,462 @@
+.page {
+  min-height: 100vh;
+  min-height: var(--app-height, 100dvh);
+  padding: calc(var(--safe-top) + var(--space-5))
+    max(var(--space-4), var(--safe-right))
+    calc(var(--safe-bottom) + var(--space-5))
+    max(var(--space-4), var(--safe-left));
+}
+
+.workspace {
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.header h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.header h1 svg {
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: clamp(24px, 8vh, 80px);
+}
+
+.styleSwitch {
+  display: flex;
+  gap: var(--space-2);
+  width: fit-content;
+  margin: var(--space-5) auto 0;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.styleSwitch button {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.styleSwitch button[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: white;
+}
+
+.simulationLabel {
+  margin: 0 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.practiceTools {
+  width: 100%;
+  max-width: 292px;
+  margin-top: var(--space-4);
+}
+
+.sceneContainer {
+  position: relative;
+}
+
+.sceneRefresh {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: rgb(0 0 0 / 30%);
+  color: white;
+  cursor: pointer;
+}
+
+.sceneRefresh:hover {
+  background: rgb(0 0 0 / 45%);
+}
+
+.sceneRefresh:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -4px;
+}
+
+.card {
+  width: 100%;
+  max-width: 368px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(24 34 48 / 5%);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cardHeader h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cardBody {
+  padding: var(--space-4);
+}
+
+.instruction {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.scene {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-disabled-background);
+}
+
+.target {
+  fill: rgb(0 0 0 / 48%);
+  stroke: rgb(255 255 255 / 85%);
+  stroke-width: 1.5;
+}
+
+.pieceOutline {
+  fill: none;
+  stroke: white;
+  stroke-width: 2;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 45%));
+}
+
+.track {
+  position: relative;
+  height: 48px;
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-background);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  user-select: none;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--color-focus-ring);
+}
+
+.trackLabel {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.handle {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+  background: var(--color-primary);
+  color: var(--color-surface);
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: -4px;
+}
+
+.track[data-dragging='true'] .handle {
+  cursor: grabbing;
+  background: var(--color-primary-active);
+}
+
+.track.pass {
+  background: var(--color-success-background);
+  box-shadow: inset 0 0 0 1px var(--color-success);
+}
+
+.track.fail {
+  background: var(--color-error-background);
+  box-shadow: inset 0 0 0 1px var(--color-error);
+}
+
+.pass .handle {
+  background: var(--color-success);
+  cursor: default;
+}
+
+.fail .handle {
+  background: var(--color-error);
+}
+
+.pass .fill,
+.fail .fill {
+  background: transparent;
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-top: var(--space-3);
+  border-radius: 4px;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.result strong {
+  font-size: 16px;
+}
+
+.result.pass {
+  background: var(--color-success-background);
+  color: var(--color-success);
+}
+
+.result.fail {
+  background: var(--color-error-background);
+  color: var(--color-error);
+}
+
+.adjustments {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.adjustments > button:last-child {
+  margin-left: auto;
+}
+
+.iconButton {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition:
+    background var(--duration-feedback) ease,
+    color var(--duration-feedback) ease;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--color-background);
+  color: var(--color-primary);
+}
+
+.iconButton:disabled {
+  color: var(--color-disabled-text);
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.actions > button {
+  flex: 1;
+}
+
+.note {
+  margin: var(--space-4) 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.page[data-style='huawei'] {
+  --captcha-blue: #1890ff;
+  --captcha-blue-active: #096dd9;
+  --captcha-track: #d0e9fc;
+  --captcha-text: #303133;
+  --captcha-border: #e4e7ed;
+}
+
+.page[data-style='huawei'] .content {
+  padding-top: var(--space-5);
+}
+
+.page[data-style='huawei'] .card {
+  max-width: 292px;
+  overflow: visible;
+  border: 1px solid var(--captcha-border);
+  border-radius: 2px;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 20%);
+}
+
+.page[data-style='huawei'] .cardHeader {
+  min-height: 50px;
+  padding: 0 var(--space-4);
+  border-color: var(--captcha-border);
+}
+
+.page[data-style='huawei'] .cardHeader h2 {
+  color: var(--captcha-text);
+  font-weight: 400;
+}
+
+.page[data-style='huawei'] .cardHeader .iconButton {
+  width: 32px;
+  height: 44px;
+  margin-right: -8px;
+  color: #909399;
+}
+
+.page[data-style='huawei'] .cardBody {
+  padding: 15px;
+}
+
+.page[data-style='huawei'] .instruction {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.page[data-style='huawei'] .scene {
+  border-radius: 2px;
+}
+
+.page[data-style='huawei'] .track {
+  height: 44px;
+  margin-top: 15px;
+  border-radius: 2px;
+  background: var(--captcha-track);
+  box-shadow: inset 0 0 0 1px var(--captcha-blue);
+}
+
+.page[data-style='huawei'] .trackLabel {
+  padding-left: 44px;
+  color: #326991;
+  font-size: 12px;
+}
+
+.page[data-style='huawei'] .fill {
+  background: rgb(24 144 255 / 10%);
+}
+
+.page[data-style='huawei'] .handle {
+  width: 44px;
+  height: 44px;
+  border-radius: 2px;
+  background: var(--captcha-blue);
+}
+
+.page[data-style='huawei'] .track[data-dragging='true'] .handle {
+  background: var(--captcha-blue-active);
+}
+
+.page[data-style='huawei'] .track.pass {
+  background: var(--color-success-background);
+  box-shadow: inset 0 0 0 1px var(--color-success);
+}
+
+.page[data-style='huawei'] .track.fail {
+  background: var(--color-error-background);
+  box-shadow: inset 0 0 0 1px var(--color-error);
+}
+
+.page[data-style='huawei'] .pass .handle {
+  background: var(--color-success);
+}
+
+.page[data-style='huawei'] .fail .handle {
+  background: var(--color-error);
+}
+
+.page[data-style='huawei'] .pass .fill,
+.page[data-style='huawei'] .fail .fill {
+  background: transparent;
+}
+
+.page[data-style='huawei'] .result {
+  font-size: 13px;
+}
+
+.page[data-style='huawei'] .result.idle {
+  min-height: 0;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+.page[data-style='huawei'] .actions > button:last-child {
+  background: var(--captcha-blue);
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding: calc(var(--safe-top) + var(--space-7))
+      max(var(--space-6), var(--safe-right))
+      calc(var(--safe-bottom) + var(--space-6))
+      max(var(--space-6), var(--safe-left));
+  }
+
+  .header h1 {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 359px) {
+  .header {
+    flex-wrap: wrap;
+  }
+}
